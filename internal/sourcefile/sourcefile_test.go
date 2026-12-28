@@ -1,0 +1,55 @@
+package sourcefile_test
+
+import (
+	"testing"
+
+	"github.com/ianflanagan1/guardrail-integrity/internal/policy"
+	"github.com/ianflanagan1/guardrail-integrity/internal/sourcefile"
+	"github.com/ianflanagan1/tomlconfig"
+)
+
+func parseSources(t *testing.T) policy.Sources {
+	t.Helper()
+	data, err := tomlconfig.DataFromTOML("[sources]\npath-pattern = '\\.php$'\nscript-pattern = '^#!.*php'")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sources, err := policy.ParseSources(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return sources
+}
+
+func TestAPathThatMatchesIsASource(t *testing.T) {
+	for file, want := range map[string]bool{"src/a.php": true, "a.php.txt": false, "php": false} {
+		if got := sourcefile.IsNamedAsSource(file, parseSources(t)); got != want {
+			t.Errorf("%s: got %t", file, got)
+		}
+	}
+}
+
+func TestOnlyANameWithNoDotMayBeAScript(t *testing.T) {
+	for file, want := range map[string]bool{"bin.d/tool": true, "bin/tool.sh": false, ".envrc": false} {
+		if got := sourcefile.MayBeScript(file); got != want {
+			t.Errorf("%s: got %t", file, got)
+		}
+	}
+}
+
+func TestAScriptIsToldByItsFirstLineAlone(t *testing.T) {
+	for text, want := range map[string]bool{"#!/usr/bin/env php\n": true, "#!/bin/sh\n#!php": false, "": false} {
+		if got := sourcefile.IsScript(text, parseSources(t)); got != want {
+			t.Errorf("%q: got %t", text, got)
+		}
+	}
+}
+
+func TestANameWithALineBreakIsRefused(t *testing.T) {
+	if err := sourcefile.CheckNames([]string{"a.php", "b c.php"}); err != nil {
+		t.Error(err)
+	}
+	if err := sourcefile.CheckNames([]string{"a\nb.php"}); err == nil {
+		t.Error("a name with a line break passed")
+	}
+}
