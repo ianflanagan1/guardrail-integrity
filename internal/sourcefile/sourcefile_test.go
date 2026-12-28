@@ -10,7 +10,14 @@ import (
 
 func parseSources(t *testing.T) policy.Sources {
 	t.Helper()
-	data, err := tomlconfig.DataFromTOML("[sources]\npath-pattern = '\\.php$'\nscript-pattern = '^#!.*php'")
+	return parse(t, `path-pattern = '\.php$'
+except-pattern = '^examples/'
+script-pattern = '^#!.*php'`)
+}
+
+func parse(t *testing.T, sourcesTable string) policy.Sources {
+	t.Helper()
+	data, err := tomlconfig.DataFromTOML("[sources]\n" + sourcesTable)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -22,7 +29,7 @@ func parseSources(t *testing.T) policy.Sources {
 }
 
 func TestAPathThatMatchesIsASource(t *testing.T) {
-	for file, want := range map[string]bool{"src/a.php": true, "a.php.txt": false, "php": false} {
+	for file, want := range map[string]bool{"src/a.php": true, "a.php.txt": false, "php": false, "examples/a.php": false, "src/examples/a.php": true} {
 		if got := sourcefile.IsNamedAsSource(file, parseSources(t)); got != want {
 			t.Errorf("%s: got %t", file, got)
 		}
@@ -30,8 +37,8 @@ func TestAPathThatMatchesIsASource(t *testing.T) {
 }
 
 func TestOnlyANameWithNoDotMayBeAScript(t *testing.T) {
-	for file, want := range map[string]bool{"bin.d/tool": true, "bin/tool.sh": false, ".envrc": false} {
-		if got := sourcefile.MayBeScript(file); got != want {
+	for file, want := range map[string]bool{"bin.d/tool": true, "bin/tool.sh": false, ".envrc": false, "examples/tool": false} {
+		if got := sourcefile.MayBeScript(file, parseSources(t)); got != want {
 			t.Errorf("%s: got %t", file, got)
 		}
 	}
@@ -42,6 +49,16 @@ func TestAScriptIsToldByItsFirstLineAlone(t *testing.T) {
 		if got := sourcefile.IsScript(text, parseSources(t)); got != want {
 			t.Errorf("%q: got %t", text, got)
 		}
+	}
+}
+
+func TestAnEmptyPatternMatchesNothing(t *testing.T) {
+	sources := parse(t, "path-pattern = 'a'\nexcept-pattern = ''\nscript-pattern = ''")
+	if !sourcefile.IsNamedAsSource("a", sources) {
+		t.Error("an empty except-pattern left a file out")
+	}
+	if sourcefile.IsScript("#!/bin/sh", sources) {
+		t.Error("an empty script-pattern made a file a script")
 	}
 }
 

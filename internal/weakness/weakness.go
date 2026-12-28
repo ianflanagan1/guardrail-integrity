@@ -13,11 +13,8 @@ import (
 // Release gives the release that the text of the pin's file pins, and false
 // when no line of it matches.
 func Release(pin policy.Pin, text string) (string, bool) {
-	pattern := pin.Pattern.Compile()
-	for line := range lines(text) {
-		if found := pattern.FindStringSubmatch(line); found != nil {
-			return found[1], true
-		}
+	for _, release := range captured(pin.Pattern, text) {
+		return release, true
 	}
 	return "", false
 }
@@ -80,6 +77,30 @@ func OnlyKeys(rule policy.OnlyKeys, pins map[string]string, text string) []strin
 	return []string{rule.Message.Fill(with(pins, "found", strings.Join(found, ", ")))}
 }
 
+// KeysAbsent judges the text of the rule's file.
+func KeysAbsent(rule policy.KeysAbsent, pins map[string]string, text string) []string {
+	keys := rule.Keys.Compile()
+	var found []string
+	for _, entry := range members(text) {
+		if keys.MatchString(entry.key) {
+			found = append(found, entry.key)
+		}
+	}
+	if len(found) == 0 {
+		return []string{}
+	}
+	return []string{rule.Message.Fill(with(pins, "found", strings.Join(found, ", ")))}
+}
+
+// LineEquals judges the text of the rule's file. The message shows nothing for a
+// file with no line that matches, which never holds.
+func LineEquals(rule policy.LineEquals, pins map[string]string, text string) []string {
+	for _, actual := range captured(rule.Pattern, text) {
+		return unequal(rule.Value, rule.Message, pins, actual)
+	}
+	return []string{rule.Message.Fill(with(pins, "actual", ""))}
+}
+
 // LinePresent judges the text of the rule's file.
 func LinePresent(rule policy.LinePresent, pins map[string]string, text string) []string {
 	if len(matchingLines(rule.Pattern, text)) > 0 {
@@ -88,17 +109,42 @@ func LinePresent(rule policy.LinePresent, pins map[string]string, text string) [
 	return []string{rule.Message.Fill(pins)}
 }
 
-// LineAbsent judges the text of the rule's file.
+// LineAbsent judges the text of the rule's file, and gives a problem for each
+// line that matches, but for one the same as that before it.
 func LineAbsent(rule policy.LineAbsent, pins map[string]string, text string) []string {
-	if len(matchingLines(rule.Pattern, text)) == 0 {
-		return []string{}
+	problems := matchingLines(rule.Pattern, text)
+	for i, line := range problems {
+		problems[i] = rule.Message.Fill(with(pins, "line", line))
 	}
-	return []string{rule.Message.Fill(pins)}
+	return slices.Compact(problems)
 }
 
 // PathPresent gives the problem of something being at the rule's path.
 func PathPresent(rule policy.PathAbsent, pins map[string]string) []string {
 	return []string{rule.Message.Fill(with(pins, "path", rule.Path))}
+}
+
+// FileMissing gives the problem of nothing being at the rule's path.
+func FileMissing(rule policy.FileSame, pins map[string]string) []string {
+	return []string{rule.Missing.Fill(with(pins, "path", rule.Path))}
+}
+
+// FileSame judges the text of the file at the rule's path against that of the
+// preset's.
+func FileSame(rule policy.FileSame, pins map[string]string, text string, preset string) []string {
+	if text == preset {
+		return []string{}
+	}
+	return []string{rule.Message.Fill(with(pins, "path", rule.Path))}
+}
+
+// GitHooks judges the directory git runs hooks from, given the environment
+// variable CI, which is true in CI.
+func GitHooks(rule policy.GitHooks, pins map[string]string, ci string, directory string) []string {
+	if ci == "true" || directory == rule.Directory {
+		return []string{}
+	}
+	return []string{rule.Message.Fill(with(pins, "actual", directory))}
 }
 
 // SourcesLack judges the text of the source file at path, and shows each line
@@ -116,6 +162,19 @@ func unequal(value policy.Template, message policy.Template, pins map[string]str
 		return []string{}
 	}
 	return []string{message.Fill(with(pins, "actual", actual))}
+}
+
+// captured gives what the pattern's one group matches in each line of text that
+// the pattern matches.
+func captured(pattern policy.Pattern, text string) []string {
+	compiled := pattern.Compile()
+	var found []string
+	for line := range lines(text) {
+		if groups := compiled.FindStringSubmatch(line); groups != nil {
+			found = append(found, groups[1])
+		}
+	}
+	return found
 }
 
 // matchingLines gives each line of text that matches, after its number and a

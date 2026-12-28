@@ -1,6 +1,6 @@
 # php-preset-ianf-strict-2's policy: what must hold in a project for the preset's checks to apply
 # to it. It goes in the preset's config/ directory, beside the tools' settings.
-version = 1
+version = 2
 
 [[pins]]
 name = "php"
@@ -9,6 +9,7 @@ pattern = 'php@([0-9.]*)"'
 
 [sources]
 path-pattern = '\.php$'
+except-pattern = ''
 script-pattern = '^#!.*php'
 
 # The project runs on the one PHP release plugin.json pins, from devbox, and composer.json asks for
@@ -87,3 +88,13 @@ kind = "line-absent"
 file = "composer.lock"
 pattern = '"name": "phpstan/extension-installer"'
 message = "phpstan/extension-installer in composer.lock, which makes PHPStan include the rules' settings a second time: composer remove it"
+
+# The committed hook runs only once git looks for hooks in .githooks, which task setup sets in each
+# clone; without it every commit skips pre-commit. CI commits nothing, so it needs no hook.
+[[steps]]
+heading = ""
+
+[[steps.checks]]
+kind = "git-hooks"
+directory = ".githooks"
+message = "git doesn't run .githooks/pre-commit here, so commits skip task pre-commit: run task setup"

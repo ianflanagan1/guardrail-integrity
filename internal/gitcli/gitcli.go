@@ -1,5 +1,4 @@
-// Package gitcli lists the files of the project in the working directory with
-// git.
+// Package gitcli asks git about the project in the working directory.
 package gitcli
 
 import (
@@ -21,12 +20,31 @@ func NewGit() *Git {
 // untracked and not ignored.
 func (g *Git) Paths() ([]string, error) {
 	// Without -z, git puts a name that isn't plain ASCII in quotes, with escapes
-	command := exec.Command("git", "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+	output, err := run("ls-files", "-z", "--cached", "--others", "--exclude-standard")
+	if err != nil {
+		return nil, fmt.Errorf("listing the project's files with git: %w", err)
+	}
+	return strings.FieldsFunc(output, func(character rune) bool { return character == 0 }), nil
+}
+
+// Directory gives the directory git runs hooks from, from the working directory
+// when it is inside the project.
+func (g *Git) Directory() (string, error) {
+	output, err := run("rev-parse", "--git-path", "hooks")
+	if err != nil {
+		return "", fmt.Errorf("asking git where its hooks are: %w", err)
+	}
+	return strings.TrimSuffix(output, "\n"), nil
+}
+
+// run gives what git prints, and fails with its error message.
+func run(arguments ...string) (string, error) {
+	command := exec.Command("git", arguments...)
 	var stderr bytes.Buffer
 	command.Stderr = &stderr
 	output, err := command.Output()
 	if err != nil {
-		return nil, fmt.Errorf("listing the project's files with git: %w: %s", err, strings.TrimSpace(stderr.String()))
+		return "", fmt.Errorf("%w: %s", err, strings.TrimSpace(stderr.String()))
 	}
-	return strings.FieldsFunc(string(output), func(character rune) bool { return character == 0 }), nil
+	return string(output), nil
 }

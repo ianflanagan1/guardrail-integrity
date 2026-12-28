@@ -14,9 +14,9 @@ import (
 // Policies reads a preset's policy.
 type Policies interface {
 	ReadPins(file string) ([]policy.Pin, error)
-	// ReadPinned gives the text of the file that pins pin, for the policy in
-	// file.
-	ReadPinned(file string, pin policy.Pin) (string, error)
+	// ReadBeside gives the text of the preset's file at path, which is from the
+	// directory of the policy in file.
+	ReadBeside(file string, path string) (string, error)
 	ReadSteps(file string) ([][]policy.Check, error)
 	ReadSources(file string) (policy.Sources, error)
 }
@@ -41,17 +41,32 @@ type Listing interface {
 	Paths() ([]string, error)
 }
 
+// Hooks says which hooks git runs in the project.
+type Hooks interface {
+	// Directory gives the directory git runs them from, from the project's own
+	// when it is inside it.
+	Directory() (string, error)
+}
+
+// Environment reads the variables the program is run with.
+type Environment interface {
+	// Value gives a variable's value, which is nothing when it isn't set.
+	Value(name string) string
+}
+
 // Checker checks a project against a policy.
 type Checker struct {
-	policies Policies
-	files    Files
-	commands Commands
-	listing  Listing
+	policies    Policies
+	files       Files
+	commands    Commands
+	listing     Listing
+	hooks       Hooks
+	environment Environment
 }
 
 // NewChecker returns a Checker that reads through the ports given.
-func NewChecker(policies Policies, files Files, commands Commands, listing Listing) *Checker {
-	return &Checker{policies: policies, files: files, commands: commands, listing: listing}
+func NewChecker(policies Policies, files Files, commands Commands, listing Listing, hooks Hooks, environment Environment) *Checker {
+	return &Checker{policies: policies, files: files, commands: commands, listing: listing, hooks: hooks, environment: environment}
 }
 
 // Lister lists a project's source files.
@@ -114,7 +129,7 @@ func (c *Checker) pinValues(policyFile string) (map[string]string, error) {
 	}
 	values := map[string]string{}
 	for _, pin := range pins {
-		text, err := c.policies.ReadPinned(policyFile, pin)
+		text, err := c.policies.ReadBeside(policyFile, pin.File)
 		if err != nil {
 			return nil, err
 		}
@@ -153,16 +168,31 @@ func (c *Checker) finder(policyFile string, rule policy.Rule, pins map[string]st
 		return judge(c.files.Text, rule.File, func(text string) []string { return weakness.FieldEmpty(rule, pins, text) })
 	case policy.OnlyKeys:
 		return judge(c.files.Text, rule.File, func(text string) []string { return weakness.OnlyKeys(rule, pins, text) })
+	case policy.KeysAbsent:
+		return judge(c.files.Text, rule.File, func(text string) []string { return weakness.KeysAbsent(rule, pins, text) })
+	case policy.LineEquals:
+		return judge(c.files.Text, rule.File, func(text string) []string { return weakness.LineEquals(rule, pins, text) })
 	case policy.LinePresent:
 		return judge(c.files.Text, rule.File, func(text string) []string { return weakness.LinePresent(rule, pins, text) })
 	case policy.LineAbsent:
 		return judge(c.files.Text, rule.File, func(text string) []string { return weakness.LineAbsent(rule, pins, text) })
 	case policy.PathAbsent:
+		return func() ([]string, error) { return c.pathProblems(rule, pins), nil }
+	case policy.FileSame:
 		return func() ([]string, error) {
-			if c.files.Exists(rule.Path) {
-				return weakness.PathPresent(rule, pins), nil
+			problems, err := c.copyProblems(policyFile, rule, pins)
+			if err != nil {
+				return nil, err
 			}
-			return []string{}, nil
+			return problems, nil
+		}
+	case policy.GitHooks:
+		return func() ([]string, error) {
+			directory, err := c.hooks.Directory()
+			if err != nil {
+				return nil, err
+			}
+			return weakness.GitHooks(rule, pins, c.environment.Value("CI"), directory), nil
 		}
 	case policy.SourcesLack:
 		return func() ([]string, error) {
@@ -186,6 +216,28 @@ func judge(read func(name string) (string, error), name string, decide func(text
 		}
 		return decide(text), nil
 	}
+}
+
+func (c *Checker) pathProblems(rule policy.PathAbsent, pins map[string]string) []string {
+	if c.files.Exists(rule.Path) {
+		return weakness.PathPresent(rule, pins)
+	}
+	return []string{}
+}
+
+func (c *Checker) copyProblems(policyFile string, rule policy.FileSame, pins map[string]string) ([]string, error) {
+	if !c.files.Exists(rule.Path) {
+		return weakness.FileMissing(rule, pins), nil
+	}
+	preset, err := c.policies.ReadBeside(policyFile, rule.Copy)
+	if err != nil {
+		return nil, err
+	}
+	text, err := c.files.Text(rule.Path)
+	if err != nil {
+		return nil, err
+	}
+	return weakness.FileSame(rule, pins, text, preset), nil
 }
 
 func (c *Checker) sourceProblems(policyFile string, rule policy.SourcesLack) ([]string, error) {
@@ -233,7 +285,7 @@ func isSource(files Files, path string, sources policy.Sources) (bool, error) {
 	if sourcefile.IsNamedAsSource(path, sources) {
 		return true, nil
 	}
-	if !sourcefile.MayBeScript(path) {
+	if !sourcefile.MayBeScript(path, sources) {
 		return false, nil
 	}
 	text, err := files.Text(path)

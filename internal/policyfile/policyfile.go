@@ -55,11 +55,12 @@ func (f *Files) ReadSteps(file string) ([][]policy.Check, error) {
 	return content.steps, nil
 }
 
-// ReadPinned reads the text of the file that pins pin, for the policy in file.
-func (f *Files) ReadPinned(file string, pin policy.Pin) (string, error) {
-	content, err := os.ReadFile(filepath.Join(filepath.Dir(file), pin.File))
+// ReadBeside reads the text of the preset's file at path, which is from the
+// directory of the policy in file.
+func (f *Files) ReadBeside(file string, path string) (string, error) {
+	content, err := os.ReadFile(filepath.Join(filepath.Dir(file), path))
 	if err != nil {
-		return "", fmt.Errorf("reading the file that pins %s: %w", pin.Name, err)
+		return "", fmt.Errorf("reading a file the policy names: %w", err)
 	}
 	return string(content), nil
 }

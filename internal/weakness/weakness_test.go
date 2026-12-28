@@ -165,7 +165,52 @@ func TestAFileLacksALine(t *testing.T) {
 		{"no file", "", nil},
 		{"other lines", "a\nb", nil},
 		{"the line", "a\nan installer", []string{"remove it for 8.5.12"}},
+		{"the line twice, for a message that doesn't show it", "installer\ninstaller", []string{"remove it for 8.5.12"}},
 	}, func(text string) []string { return weakness.LineAbsent(rule, values(), text) })
+}
+
+func TestAnAbsentLineThatIsThereMayBeShown(t *testing.T) {
+	rule := parseRule[policy.LineAbsent](t, "kind = \"line-absent\"\nfile = \"a\"\npattern = '^\\[tool'\nmessage = \"delete {line}\"")
+	expect(t, weakness.LineAbsent(rule, values(), "[tool.a]\nb\n[tool.c]"), "delete 1:[tool.a]", "delete 3:[tool.c]")
+}
+
+func TestPartOfALineHasTheValue(t *testing.T) {
+	rule := parseRule[policy.LineEquals](t, "kind = \"line-equals\"\nfile = \"a\"\npattern = '^go (.*)$'\nvalue = \"{php.minor}\"\nmessage = \"is {actual}\"")
+	each(t, []outcome{
+		{"the value", "module a\n\ngo 8.5\n", nil},
+		{"the value in the first line that matches", "go 8.5\ngo 8.4", nil},
+		{"another value", "go 8.4\ngo 8.5", []string{"is 8.4"}},
+		{"no line", "module a", []string{"is "}},
+		{"no file", "", []string{"is "}},
+	}, func(text string) []string { return weakness.LineEquals(rule, values(), text) })
+}
+
+func TestAFileLacksTopLevelKeys(t *testing.T) {
+	rule := parseRule[policy.KeysAbsent](t, "kind = \"keys-absent\"\nfile = \"a\"\nkeys = '^(knip|pnpm)$'\nmessage = \"delete {found}\"")
+	each(t, []outcome{
+		{"other keys", `{"name": "knip", "scripts": {"knip": "a"}}`, nil},
+		{"no JSON", `{`, nil},
+		{"no file", ``, nil},
+		{"each key, whatever it holds", `{"pnpm": null, "a": 1, "knip": {}}`, []string{"delete pnpm, knip"}},
+	}, func(text string) []string { return weakness.KeysAbsent(rule, values(), text) })
+}
+
+func TestAFileIsThePresetsCopy(t *testing.T) {
+	rule := parseRule[policy.FileSame](t, "kind = \"files-same\"\npaths = [\"a.json\"]\ndirectory = \"../stubs\"\nmissing = \"no {path}\"\nmessage = \"{path} differs\"")
+	if rule.Copy != "../stubs/a.json" {
+		t.Errorf("got the copy %s", rule.Copy)
+	}
+	expect(t, weakness.FileMissing(rule, values()), "no a.json")
+	expect(t, weakness.FileSame(rule, values(), "{}\n", "{}\n"))
+	expect(t, weakness.FileSame(rule, values(), "{}", "{}\n"), "a.json differs")
+}
+
+func TestGitRunsTheProjectsHooksOutsideCI(t *testing.T) {
+	rule := parseRule[policy.GitHooks](t, "kind = \"git-hooks\"\ndirectory = \".githooks\"\nmessage = \"runs {actual}\"")
+	expect(t, weakness.GitHooks(rule, values(), "", ".githooks"))
+	expect(t, weakness.GitHooks(rule, values(), "", ".git/hooks"), "runs .git/hooks")
+	expect(t, weakness.GitHooks(rule, values(), "false", ".git/hooks"), "runs .git/hooks")
+	expect(t, weakness.GitHooks(rule, values(), "true", ".git/hooks"))
 }
 
 func TestAPathThatIsThereIsNamed(t *testing.T) {

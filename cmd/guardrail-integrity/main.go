@@ -10,6 +10,7 @@ import (
 	"github.com/ianflanagan1/clikit"
 	"github.com/ianflanagan1/guardrail-integrity/internal/cli"
 	"github.com/ianflanagan1/guardrail-integrity/internal/commands"
+	"github.com/ianflanagan1/guardrail-integrity/internal/environment"
 	"github.com/ianflanagan1/guardrail-integrity/internal/gitcli"
 	"github.com/ianflanagan1/guardrail-integrity/internal/integrity"
 	"github.com/ianflanagan1/guardrail-integrity/internal/policyfile"
@@ -38,7 +39,7 @@ func setup(_ *flag.FlagSet) func() (cli.Dependencies, error) {
 		files := projectfiles.NewFiles()
 		git := gitcli.NewGit()
 		return cli.Dependencies{
-			Checker: integrity.NewChecker(policies, files, commands.NewCommands(os.Stderr), git),
+			Checker: integrity.NewChecker(policies, files, commands.NewCommands(os.Stderr), git, git, environment.NewVariables()),
 			Lister:  integrity.NewLister(policies, files, git),
 		}, nil
 	}

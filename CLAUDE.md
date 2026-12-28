@@ -4,7 +4,7 @@ See README.md for what it checks and the policy's format.
 
 - It names no preset and no preset's tool: every such name, message and pattern is in a policy, which the preset holds. A check that needs to understand a language's code stays out, however useful, since the policy must stay plain data.
 - To add a kind of check: a variant of `Rule` in `internal/policy` with its parse function and a case in `parserOf`, a function in `internal/weakness`, a case in `integrity.Checker`'s `finder`, and a row in README.md.
-- `examples/php-preset-ianf-strict-2.toml` is that preset's whole policy, and `internal/integration` tests each of its steps with projects that pass and fail.
+- `examples/php-preset-ianf-strict-2.toml` is the policy `internal/integration` tests with, a copy of that preset's; the preset's own is the one that counts. The tests run each of its steps with projects that pass and fail.
 
 ## Checks
 
@@ -53,7 +53,8 @@ tidy`, so after changing what `go.mod` requires run `GOWORK=off go mod tidy`, an
 subcommands. `internal/policy` holds the policy's values and parses them,
 `internal/weakness` and `internal/sourcefile` decide, `internal/integrity` holds the
 orchestrators and their ports, and `internal/policyfile`, `internal/projectfiles`,
-`internal/commands` and `internal/gitcli` are the adapters.
+`internal/commands`,
+`internal/environment` and `internal/gitcli` are the adapters.
 
 Parallel agent sessions each work in a slot of the agent worktree pool
 (`task agent:start`; see `~/projects/go/agent-worktrees/README.md`), configured by

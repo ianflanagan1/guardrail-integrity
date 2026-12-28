@@ -12,19 +12,25 @@ import (
 
 // IsNamedAsSource reports whether the file's path alone makes it a source file.
 func IsNamedAsSource(file string, sources policy.Sources) bool {
-	return sources.PathPattern.Compile().MatchString(file)
+	return matches(sources.PathPattern, file) && !matches(sources.ExceptPattern, file)
 }
 
-// MayBeScript reports whether the file's name has no dot, so that its first line
-// says whether it is a script.
-func MayBeScript(file string) bool {
-	return !strings.Contains(path.Base(file), ".")
+// MayBeScript reports whether the file's name has no dot and its path isn't left
+// out, so that its first line says whether it is a script.
+func MayBeScript(file string, sources policy.Sources) bool {
+	return !strings.Contains(path.Base(file), ".") && !matches(sources.ExceptPattern, file)
 }
 
 // IsScript reports whether the first line of a file's text makes it a script.
 func IsScript(text string, sources policy.Sources) bool {
 	firstLine, _, _ := strings.Cut(text, "\n")
-	return sources.ScriptPattern.Compile().MatchString(firstLine)
+	return matches(sources.ScriptPattern, firstLine)
+}
+
+// matches reports whether the pattern matches the text; an empty one matches
+// nothing.
+func matches(pattern policy.Pattern, text string) bool {
+	return pattern != "" && pattern.Compile().MatchString(text)
 }
 
 // CheckNames fails when a file's name has a line break in it, so that a list of

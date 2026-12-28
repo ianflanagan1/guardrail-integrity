@@ -30,7 +30,7 @@ Each exits 0 when all is well, printing nothing more, and 1 when there is a prob
 [examples/php-preset-ianf-strict-2.toml](examples/php-preset-ianf-strict-2.toml) is a whole one. Every field is required, and an unknown one is refused.
 
 ```toml
-version = 1
+version = 2
 
 [[pins]]                       # a release the preset pins, read from the file that pins it
 name = "php"
@@ -39,6 +39,7 @@ pattern = 'php@([0-9.]*)"'     # its one group is the release; the first line th
 
 [sources]                      # the project's source files, of those git tracks or doesn't ignore
 path-pattern = '\.php$'
+except-pattern = ''            # but for these, such as '^examples/'
 script-pattern = '^#!.*php'    # and each file with no dot in its name whose first line matches
 
 [[steps]]                      # checks whose problems are shown together
@@ -51,40 +52,33 @@ value = "{php}"
 message = "php is {actual}, not {php}: run through devbox"
 ```
 
+In `[sources]`, an empty pattern matches nothing: `script-pattern = ''` is for a language with no scripts.
+
 | `kind` | Passes when | Fields | Its own placeholders |
 |---|---|---|---|
 | `command-prints` | The command, run in the project with `sh -c`, prints the value, whatever its exit status. Newlines at the end don't count | `command`, `value`, `message` | `{actual}` |
 | `field-equals` | A field of a JSON file has the value | `file`, `field` (a JSON Pointer), `value`, `message` | `{actual}` |
 | `field-empty` | A field of a JSON file is missing, `null`, `false` or `""` | `file`, `field`, `message` | `{actual}` |
 | `only-keys` | Each top-level table of a JSON file whose key matches `tables` holds only keys that match `allowed` | `file`, `tables`, `allowed`, `message` | `{found}`: the other keys, as `autoload.files, autoload-dev.classmap` |
+| `keys-absent` | A JSON file has no top-level key that matches `keys` | `file`, `keys`, `message` | `{found}`: the keys, as `knip, pnpm` |
+| `line-equals` | In the first line of the file that matches, what the pattern's one group matches is the value. A file with no such line fails | `file`, `pattern`, `value`, `message` | `{actual}` |
 | `line-present` | A line of the file matches | `file`, `pattern`, `message` | |
-| `line-absent` | No line of the file matches, or there is no file | `file`, `pattern`, `message` | |
+| `line-absent` | No line of the file matches, or there is no file; each that does gets a message | `file`, `pattern`, `message` | `{line}`: the line, after its number and a colon |
 | `paths-absent` | Nothing is at any of the paths; each that is there gets a message | `paths`, `message` | `{path}` |
+| `files-same` | Each path is a file that holds, byte for byte, what the preset's file of the same path in `directory`, from the policy's own directory, does. Each that isn't there gets `missing`, and each that differs gets `message` | `paths`, `directory`, `missing`, `message` | `{path}` |
+| `git-hooks` | git runs the hooks in the directory, or the environment variable `CI` is `true`, since CI commits nothing | `directory`, `message` | `{actual}`: the directory git runs them from |
 | `sources-lack` | No line of a source file matches; each that does is shown as `path:line:text` | `pattern` | |
 
 A `value` and a `message` can also use each pin, as `{php}`, and its release without the last part, as `{php.minor}`. A JSON file that is missing or broken has no fields. Patterns are [Go regular expressions](https://pkg.go.dev/regexp/syntax), tried on each line; start one with `(?i)` to ignore case.
 
 The policy is plain data. A check that needs to understand a language's code, such as whether an import reaches Go's `testdata`, belongs in a tool for that language.
 
-### Other presets
-
-Only php-preset-ianf-strict-2 has a policy so far. The format was designed against the `lint` tasks of the Go, Python and TypeScript presets too. Most of their steps fit the kinds above; these need an addition when that preset moves:
-
-| Addition | For |
-|---|---|
-| Pins in a line's pattern | Go's `go` line in `go.mod`; Python's `requires-python` |
-| A kind for a file identical to the preset's copy | TypeScript's stubs; the git hook that Go and Python copy, which their `fix:check` compares |
-| A step that CI skips | Go's and Python's check that git runs the committed hook |
-| A message that shows the line found | Python's `[tool.…]` sections in `pyproject.toml` |
-
-TypeScript's comparison of every `devDependencies` version with the preset's, and Go's `testdata` check, stay in those presets.
-
 ## Installing
 
 The repository is a Nix flake. A preset adds a release to the packages in its `plugin.json`, and so to every project's devbox:
 
 ```json
-"github:ianflanagan1/guardrail-integrity/v0.1.0#guardrail-integrity"
+"github:ianflanagan1/guardrail-integrity/v0.2.0#guardrail-integrity"
 ```
 
 It runs the project's own `git` and `sh`, and the commands a policy names get the project's environment unchanged.

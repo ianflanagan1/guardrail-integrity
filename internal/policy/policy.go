@@ -14,7 +14,7 @@ import (
 )
 
 // version is the only version of the format this package reads.
-const version = 1
+const version = 2
 
 var (
 	placeholder = regexp.MustCompile(`\{([a-z][a-z0-9.-]*)\}`)
@@ -64,9 +64,11 @@ type Pin struct {
 
 // Sources says which of the files git lists are the project's source files:
 // those whose path PathPattern matches, and scripts, the files with no dot in
-// their name whose first line ScriptPattern matches.
+// their name whose first line ScriptPattern matches, but for any whose path
+// ExceptPattern matches. An empty pattern here matches nothing.
 type Sources struct {
 	PathPattern   Pattern
+	ExceptPattern Pattern
 	ScriptPattern Pattern
 }
 
@@ -116,6 +118,22 @@ type OnlyKeys struct {
 	Message Template
 }
 
+// KeysAbsent is that a JSON file has no top-level key that Keys matches.
+type KeysAbsent struct {
+	File    string
+	Keys    Pattern
+	Message Template
+}
+
+// LineEquals is that what the one group of Pattern matches, in the first line
+// of a file that Pattern matches, is a value.
+type LineEquals struct {
+	File    string
+	Pattern Pattern
+	Value   Template
+	Message Template
+}
+
 // LinePresent is that a line of a file matches a pattern.
 type LinePresent struct {
 	File    string
@@ -136,6 +154,23 @@ type PathAbsent struct {
 	Message Template
 }
 
+// FileSame is that the file at Path holds what the preset's file Copy does.
+// Copy is from the policy's own directory. Missing is the message when nothing
+// is at Path.
+type FileSame struct {
+	Path    string
+	Copy    string
+	Missing Template
+	Message Template
+}
+
+// GitHooks is that git runs the hooks in a directory of the project. It holds
+// in CI, which commits nothing.
+type GitHooks struct {
+	Directory string
+	Message   Template
+}
+
 // SourcesLack is that no line of a source file matches a pattern.
 type SourcesLack struct {
 	Pattern Pattern
@@ -149,11 +184,19 @@ func (FieldEmpty) isRule() {}
 
 func (OnlyKeys) isRule() {}
 
+func (KeysAbsent) isRule() {}
+
+func (LineEquals) isRule() {}
+
 func (LinePresent) isRule() {}
 
 func (LineAbsent) isRule() {}
 
 func (PathAbsent) isRule() {}
+
+func (FileSame) isRule() {}
+
+func (GitHooks) isRule() {}
 
 func (SourcesLack) isRule() {}
 
@@ -186,12 +229,9 @@ func ParsePins(data tomlconfig.Data) ([]Pin, error) {
 func parsePin(table tomlconfig.Data) (Pin, error) {
 	name, nameErr := tomlconfig.ParseKey(table, "name", tomlconfig.Data.String, checkPinName)
 	file, fileErr := table.String("file")
-	pattern, patternErr := tomlconfig.ParseKey(table, "pattern", tomlconfig.Data.String, parsePattern)
+	pattern, patternErr := tomlconfig.ParseKey(table, "pattern", tomlconfig.Data.String, parseGroupPattern)
 	if nameErr != nil || fileErr != nil || patternErr != nil {
 		return Pin{}, errors.Join(nameErr, fileErr, patternErr)
-	}
-	if groups := pattern.Compile().NumSubexp(); groups != 1 {
-		return Pin{}, fmt.Errorf("the pattern %s must have one group, for the release, not %d", pattern, groups)
 	}
 	return Pin{Name: name, File: file, Pattern: pattern}, nil
 }
@@ -210,11 +250,12 @@ func ParseSources(data tomlconfig.Data) (Sources, error) {
 		return Sources{}, err
 	}
 	path, pathErr := tomlconfig.ParseKey(table, "path-pattern", tomlconfig.Data.String, parsePattern)
+	except, exceptErr := tomlconfig.ParseKey(table, "except-pattern", tomlconfig.Data.String, parsePattern)
 	script, scriptErr := tomlconfig.ParseKey(table, "script-pattern", tomlconfig.Data.String, parsePattern)
-	if pathErr != nil || scriptErr != nil {
-		return Sources{}, errors.Join(pathErr, scriptErr)
+	if pathErr != nil || exceptErr != nil || scriptErr != nil {
+		return Sources{}, errors.Join(pathErr, exceptErr, scriptErr)
 	}
-	return Sources{PathPattern: path, ScriptPattern: script}, nil
+	return Sources{PathPattern: path, ExceptPattern: except, ScriptPattern: script}, nil
 }
 
 // ParseSteps reads the policy's steps, each as its checks.
@@ -320,12 +361,20 @@ func parserOf(kind string) (ruleParser, bool) {
 		return oneRule(parseFieldEmpty), true
 	case "only-keys":
 		return oneRule(parseOnlyKeys), true
+	case "keys-absent":
+		return oneRule(parseKeysAbsent), true
+	case "line-equals":
+		return oneRule(parseLineEquals), true
 	case "line-present":
 		return oneRule(parseLinePresent), true
 	case "line-absent":
 		return oneRule(parseLineAbsent), true
 	case "paths-absent":
 		return parsePathsAbsent, true
+	case "files-same":
+		return parseFilesSame, true
+	case "git-hooks":
+		return oneRule(parseGitHooks), true
 	case "sources-lack":
 		return oneRule(parseSourcesLack), true
 	default:
@@ -385,6 +434,27 @@ func parseOnlyKeys(table tomlconfig.Data, known []string) (OnlyKeys, error) {
 	return OnlyKeys{File: file, Tables: tables, Allowed: allowed, Message: message}, nil
 }
 
+func parseKeysAbsent(table tomlconfig.Data, known []string) (KeysAbsent, error) {
+	file, fileErr := table.String("file")
+	keys, keysErr := tomlconfig.ParseKey(table, "keys", tomlconfig.Data.String, parsePattern)
+	message, messageErr := templateAt(table, "message", known, "found")
+	if fileErr != nil || keysErr != nil || messageErr != nil {
+		return KeysAbsent{}, errors.Join(fileErr, keysErr, messageErr)
+	}
+	return KeysAbsent{File: file, Keys: keys, Message: message}, nil
+}
+
+func parseLineEquals(table tomlconfig.Data, known []string) (LineEquals, error) {
+	file, fileErr := table.String("file")
+	pattern, patternErr := tomlconfig.ParseKey(table, "pattern", tomlconfig.Data.String, parseGroupPattern)
+	value, valueErr := templateAt(table, "value", known)
+	message, messageErr := templateAt(table, "message", known, "actual")
+	if fileErr != nil || patternErr != nil || valueErr != nil || messageErr != nil {
+		return LineEquals{}, errors.Join(fileErr, patternErr, valueErr, messageErr)
+	}
+	return LineEquals{File: file, Pattern: pattern, Value: value, Message: message}, nil
+}
+
 func parseLinePresent(table tomlconfig.Data, known []string) (LinePresent, error) {
 	file, fileErr := table.String("file")
 	pattern, patternErr := tomlconfig.ParseKey(table, "pattern", tomlconfig.Data.String, parsePattern)
@@ -398,7 +468,7 @@ func parseLinePresent(table tomlconfig.Data, known []string) (LinePresent, error
 func parseLineAbsent(table tomlconfig.Data, known []string) (LineAbsent, error) {
 	file, fileErr := table.String("file")
 	pattern, patternErr := tomlconfig.ParseKey(table, "pattern", tomlconfig.Data.String, parsePattern)
-	message, messageErr := templateAt(table, "message", known)
+	message, messageErr := templateAt(table, "message", known, "line")
 	if fileErr != nil || patternErr != nil || messageErr != nil {
 		return LineAbsent{}, errors.Join(fileErr, patternErr, messageErr)
 	}
@@ -432,6 +502,41 @@ func parsePathAbsent(path string, message Template) (PathAbsent, error) {
 	return PathAbsent{Path: path, Message: message}, nil
 }
 
+func parseFilesSame(table tomlconfig.Data, known []string) ([]Rule, error) {
+	paths, pathsErr := table.Strings("paths")
+	directory, directoryErr := table.String("directory")
+	missing, missingErr := templateAt(table, "missing", known, "path")
+	message, messageErr := templateAt(table, "message", known, "path")
+	if pathsErr != nil || directoryErr != nil || missingErr != nil || messageErr != nil {
+		return nil, errors.Join(pathsErr, directoryErr, missingErr, messageErr)
+	}
+	rules := make([]Rule, 0, len(paths))
+	for _, path := range paths {
+		rule, err := parseFileSame(path, directory, missing, message)
+		if err != nil {
+			return nil, err
+		}
+		rules = append(rules, rule)
+	}
+	return rules, nil
+}
+
+func parseFileSame(path string, directory string, missing Template, message Template) (FileSame, error) {
+	if path == "" {
+		return FileSame{}, errors.New("a path must not be empty")
+	}
+	return FileSame{Path: path, Copy: directory + "/" + path, Missing: missing, Message: message}, nil
+}
+
+func parseGitHooks(table tomlconfig.Data, known []string) (GitHooks, error) {
+	directory, directoryErr := table.String("directory")
+	message, messageErr := templateAt(table, "message", known, "actual")
+	if directoryErr != nil || messageErr != nil {
+		return GitHooks{}, errors.Join(directoryErr, messageErr)
+	}
+	return GitHooks{Directory: directory, Message: message}, nil
+}
+
 func parseSourcesLack(table tomlconfig.Data, _ []string) (SourcesLack, error) {
 	pattern, err := tomlconfig.ParseKey(table, "pattern", tomlconfig.Data.String, parsePattern)
 	if err != nil {
@@ -445,6 +550,19 @@ func parsePattern(text string) (Pattern, error) {
 		return "", err
 	}
 	return Pattern(text), nil
+}
+
+// parseGroupPattern reads a pattern with one group, for the text to take from a
+// line.
+func parseGroupPattern(text string) (Pattern, error) {
+	pattern, err := parsePattern(text)
+	if err != nil {
+		return "", err
+	}
+	if groups := pattern.Compile().NumSubexp(); groups != 1 {
+		return "", fmt.Errorf("must have one group, for the text to take from the line, not %d", groups)
+	}
+	return pattern, nil
 }
 
 func parsePointer(text string) (Pointer, error) {

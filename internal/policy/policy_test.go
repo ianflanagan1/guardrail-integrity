@@ -75,6 +75,12 @@ func TestACheckOutOfTheFormatIsRefused(t *testing.T) {
 		{"keys' {path}", "kind = \"only-keys\"\nfile = \"a\"\ntables = \"a\"\nallowed = \"a\"\nmessage = \"{path}\"", "message: nothing fills {path}"},
 		{"a line's {path}", "kind = \"line-present\"\nfile = \"a\"\npattern = \"a\"\nmessage = \"{path}\"", "message: nothing fills {path}"},
 		{"an absent line's {path}", "kind = \"line-absent\"\nfile = \"a\"\npattern = \"a\"\nmessage = \"{path}\"", "message: nothing fills {path}"},
+		{"a pattern of keys", "kind = \"keys-absent\"\nfile = \"a\"\nkeys = \"(\"\nmessage = \"\"", "keys: "},
+		{"a line's pattern with no group", "kind = \"line-equals\"\nfile = \"a\"\npattern = \"a\"\nvalue = \"\"\nmessage = \"\"", "must have one group"},
+		{"a line's value's {actual}", "kind = \"line-equals\"\nfile = \"a\"\npattern = \"(a)\"\nvalue = \"{actual}\"\nmessage = \"\"", "value: nothing fills {actual}"},
+		{"an empty path of a copy", "kind = \"files-same\"\npaths = [\"\"]\ndirectory = \".\"\nmissing = \"\"\nmessage = \"\"", "a path must not be empty"},
+		{"a copy's {found}", "kind = \"files-same\"\npaths = []\ndirectory = \".\"\nmissing = \"{found}\"\nmessage = \"\"", "missing: nothing fills {found}"},
+		{"a hook directory's {path}", "kind = \"git-hooks\"\ndirectory = \"a\"\nmessage = \"{path}\"", "message: nothing fills {path}"},
 		{"paths' {found}", "kind = \"paths-absent\"\npaths = []\nmessage = \"{found}\"", "message: nothing fills {found}"},
 	}
 	for _, testCase := range cases {
@@ -119,8 +125,8 @@ func TestAPinHasANameForAPlaceholderAndAPatternWithOneGroup(t *testing.T) {
 		want string
 	}{
 		{"a name with a dot", `"php"`, `"php.minor"`, "must be lowercase letters"},
-		{"no group", "php@(.*)", "php", "must have one group, for the release, not 0"},
-		{"two groups", "php@(.*)", "(p)(h)", "must have one group, for the release, not 2"},
+		{"no group", "php@(.*)", "php", "must have one group, for the text to take from the line, not 0"},
+		{"two groups", "php@(.*)", "(p)(h)", "must have one group, for the text to take from the line, not 2"},
 		{"no regular expression", "php@(.*)", "(", "missing closing )"},
 	}
 	for _, testCase := range cases {
@@ -138,7 +144,7 @@ func TestAPinHasANameForAPlaceholderAndAPatternWithOneGroup(t *testing.T) {
 }
 
 func TestOnlyTheKnownVersionIsRead(t *testing.T) {
-	for text, want := range map[string]string{"version = 1": "<nil>", "version = 2": "version: must be 1, not 2", "": "version: missing key"} {
+	for text, want := range map[string]string{"version = 2": "<nil>", "version = 1": "version: must be 2, not 1", "": "version: missing key"} {
 		data, err := tomlconfig.DataFromTOML(text)
 		if err != nil {
 			t.Fatal(err)

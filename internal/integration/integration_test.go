@@ -77,6 +77,7 @@ func newProject(t *testing.T, built string) *project {
 	created.file(t, "composer.lock", "{}")
 	created.file(t, "src/A.php", "<?php\n")
 	created.git(t, "init", "--quiet")
+	created.git(t, "config", "core.hooksPath", ".githooks")
 	return created
 }
 
@@ -128,11 +129,12 @@ func (p *project) git(t *testing.T, arguments ...string) {
 }
 
 // environment is this process's without the variables a git hook sets, which
-// would point git at the repository being committed.
+// would point git at the repository being committed, and without CI, which turns
+// the check of git's hooks off.
 func environment() []string {
 	var kept []string
 	for _, variable := range os.Environ() {
-		if !strings.HasPrefix(variable, "GIT_") {
+		if !strings.HasPrefix(variable, "GIT_") && !strings.HasPrefix(variable, "CI=") {
 			kept = append(kept, variable)
 		}
 	}
@@ -224,6 +226,10 @@ func TestCheck(t *testing.T) {
 			return fails(settingsHeading + "phpstan.neon\npint.json\n" +
 				"phpstan/extension-installer in composer.lock, which makes PHPStan include the rules' settings a second time: composer remove it\n")
 		}},
+		{"a clone where git doesn't run the committed hooks is reported", func(t *testing.T, p *project) ran {
+			p.git(t, "config", "--unset", "core.hooksPath")
+			return fails(prefix + "git doesn't run .githooks/pre-commit here, so commits skip task pre-commit: run task setup\n")
+		}},
 		{"only the first step that fails is shown", func(t *testing.T, p *project) ran {
 			p.file(t, ".gitignore", "")
 			p.file(t, "pint.json", "{}")
@@ -253,6 +259,39 @@ func TestEachWayToTurnACheckOffIsReportedWithItsPlace(t *testing.T) {
 			expect(t, created.run(t, "check", created.policy), fails(ignoreHeading+"src/A.php:2:// "+comment+"\n"))
 		})
 	}
+}
+
+// copies is a policy that a file is the preset's copy.
+const copies = `version = 2
+pins = []
+[sources]
+path-pattern = ''
+except-pattern = ''
+script-pattern = ''
+[[steps]]
+heading = ""
+[[steps.checks]]
+kind = "files-same"
+paths = ["a.json", "b.json"]
+directory = "../stubs"
+missing = "{path} is missing"
+message = "{path} differs"
+`
+
+func TestAFileIsComparedWithThePresetsCopy(t *testing.T) {
+	created := newProject(t, program(t))
+	write(t, created.policy, copies)
+	stubs := filepath.Join(filepath.Dir(created.pins), "stubs")
+	write(t, filepath.Join(stubs, "a.json"), "{}")
+	created.file(t, "a.json", "{ }")
+	expect(t, created.run(t, "check", created.policy), fails(prefix+"a.json differs\nb.json is missing\n"))
+	created.file(t, "b.json", "{}")
+	if got := created.run(t, "check", created.policy); got.status != 1 || !strings.Contains(got.stderr, "reading a file the policy names: open ") {
+		t.Errorf("a copy the preset lacks: got %+v", got)
+	}
+	created.file(t, "a.json", "{}")
+	write(t, filepath.Join(stubs, "b.json"), "{}")
+	expect(t, created.run(t, "check", created.policy), passes())
 }
 
 func TestFilesListsTheProjectsSourcesAndNothingElse(t *testing.T) {
@@ -293,7 +332,7 @@ func TestTheProgramFailsWhenItCantDoItsWork(t *testing.T) {
 			return p.policy
 		}, "listing the project's files with git: "},
 		{"no policy", func(*testing.T, *project) string { return "none.toml" }, "reading the policy: open none.toml"},
-		{"a broken policy", func(t *testing.T, p *project) string { write(t, p.policy, "version = 1"); return p.policy }, "pins: missing key"},
+		{"a broken policy", func(t *testing.T, p *project) string { write(t, p.policy, "version = 2"); return p.policy }, "pins: missing key"},
 	}
 	for _, testCase := range cases {
 		for _, subcommand := range []string{"check", "files"} {
@@ -314,7 +353,7 @@ func TestAPolicyIsRefusedForAnUnknownKeyAndAPinItsFileLacks(t *testing.T) {
 	if got := created.run(t, "check", created.policy); got.status != 1 || !strings.Contains(got.stderr, "../plugin.json pins no release for php") {
 		t.Errorf("got %+v", got)
 	}
-	write(t, created.policy, "extra = 1\nversion = 1\npins = []\nsteps = []\n[sources]\npath-pattern = 'a'\nscript-pattern = 'a'")
+	write(t, created.policy, "extra = 1\nversion = 2\npins = []\nsteps = []\n[sources]\npath-pattern = 'a'\nexcept-pattern = ''\nscript-pattern = 'a'")
 	if got := created.run(t, "check", created.policy); got.status != 1 || !strings.Contains(got.stderr, "extra: unknown key") {
 		t.Errorf("got %+v", got)
 	}
