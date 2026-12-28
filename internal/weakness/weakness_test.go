@@ -214,8 +214,8 @@ func TestGitRunsTheProjectsHooksOutsideCI(t *testing.T) {
 }
 
 func TestAPathThatIsThereIsNamed(t *testing.T) {
-	rule := parseRule[policy.PathAbsent](t, "kind = \"paths-absent\"\npaths = [\"pint.json\"]\nmessage = \"delete {path}\"")
-	expect(t, weakness.PathPresent(rule, values()), "delete pint.json")
+	rule := parseRule[policy.PathAbsent](t, "kind = \"paths-absent\"\npaths = [\"rector.php\"]\nmessage = \"delete {path}\"")
+	expect(t, weakness.PathPresent(rule, values()), "delete rector.php")
 }
 
 func TestEachLineOfASourceThatMatchesIsShownWithItsPlace(t *testing.T) {

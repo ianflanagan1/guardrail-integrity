@@ -220,10 +220,10 @@ func TestCheck(t *testing.T) {
 			return passes()
 		}},
 		{"settings of the project's own are reported", func(t *testing.T, p *project) ran {
-			p.file(t, "pint.json", "{}")
+			p.file(t, ".php-cs-fixer.php", "<?php\n")
 			p.file(t, "phpstan.neon", "")
 			p.file(t, "composer.lock", "{\n\"name\": \"phpstan/extension-installer\"\n}")
-			return fails(settingsHeading + "phpstan.neon\npint.json\n" +
+			return fails(settingsHeading + "phpstan.neon\n.php-cs-fixer.php\n" +
 				"phpstan/extension-installer in composer.lock, which makes PHPStan include the rules' settings a second time: composer remove it\n")
 		}},
 		{"a clone where git doesn't run the committed hooks is reported", func(t *testing.T, p *project) ran {
@@ -232,7 +232,7 @@ func TestCheck(t *testing.T) {
 		}},
 		{"only the first step that fails is shown", func(t *testing.T, p *project) ran {
 			p.file(t, ".gitignore", "")
-			p.file(t, "pint.json", "{}")
+			p.file(t, ".php-cs-fixer.php", "<?php\n")
 			return gitignoreMessage
 		}},
 	}
