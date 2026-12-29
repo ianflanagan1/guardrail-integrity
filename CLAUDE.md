@@ -27,7 +27,7 @@ Run each as `devbox run -- task <name>`:
 | `test:unit` | `go test -race ./...` |
 | `test:all` (alias `test`) | `go test -race -tags integration ./...`, the integration tests too, then `test:package` |
 | `test:package` | Builds the flake and runs the integration tests on the program it packages; not in the commit gate, since the build can take longer than its budget |
-| `pre-commit` | Refuses unless everything is staged, then `fix`, `lint`, `analyze`, `test:unit`, in that order, then `git add -A`; the hook and `task agent:land` run it |
+| `pre-commit` | Refuses unless everything is staged, then `fix`, `lint`, `analyze`, `test:unit`, in that order, then `git add -A`; the hook and `task pool:land` run it |
 | `check` | `fix:check`, `lint`, `analyze`, `test:all`, `test:package`; for CI, and changes nothing |
 
 ## Tools and layout
@@ -56,12 +56,12 @@ orchestrators and their ports, and `internal/policyfile`, `internal/projectfiles
 `internal/commands`,
 `internal/environment` and `internal/gitcli` are the adapters.
 
-Parallel agent sessions each work in a slot of the agent worktree pool
-(`task agent:start`; see `~/projects/go/agent-worktrees/README.md`), configured by
-`.config/agent-worktrees.toml`. A slot is at `~/agent-worktrees/go/guardrail-integrity/slot-NN`,
+Parallel agent sessions each work in a slot of the worktree pool
+(`task pool:start`; see `~/projects/go/pool-worktrees/README.md`), configured by
+`.config/pool-worktrees.toml`. A slot is at `~/pool-worktrees/go/guardrail-integrity/slot-NN`,
 so a path to anything outside the repository must not be relative:
 `devbox.json` includes the preset through `$HOME`, and each slot gets its own
 `go.work`, written from the main checkout's with the slot's path in place of
 the main checkout's.
 
-@~/projects/go/agent-worktrees/AGENT.md
+@~/projects/go/pool-worktrees/AGENT.md
