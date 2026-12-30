@@ -54,7 +54,7 @@ tasks:
   setup:dependencies:
     desc: Install what the lockfiles list; part of every worktree's setup, and task pool:land runs it in the worktree it landed on
     cmds:
-      - devbox install
+      - if command -v devbox >/dev/null; then devbox install; fi
 
   setup:once-per-main-or-stack-worktree:
     desc: What the main worktree and each stack worktree need of their own; part of setup and setup:stack-worktree
