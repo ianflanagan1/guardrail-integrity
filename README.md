@@ -90,8 +90,8 @@ ln -s ../shared.go.work go.work   # the workspace with the unpublished analyzers
 devbox run -- task setup           # the git hook
 ```
 
-The tools, tasks and their settings come from [go-preset-ianf-strict-2](https://github.com/ianflanagan1/go-preset-ianf-strict-2), from its checkout at `~/projects/go/presets/ianf-strict-2`.
+The tools, tasks and their settings come from [go-preset-ianf-strict-2](https://github.com/ianflanagan1/go-preset-ianf-strict-2), from its clone at `~/projects/go/presets/ianf-strict-2`.
 
-Before each commit the hook runs `task pre-commit`. Stage everything first (`git add -A`): the hook refuses a commit that leaves changes unstaged or files untracked. `devbox run -- task check` is CI's version: it changes nothing, and also runs the integration tests, on the checkout and on the packaged program. `devbox run -- task --list` lists the rest.
+Before each commit the hook runs `task pre-commit`. Stage everything first (`git add -A`): the hook refuses a commit that leaves changes unstaged or files untracked. `devbox run -- task check` is CI's version: it changes nothing, and also runs the integration tests, on the worktree and on the packaged program. `devbox run -- task --list` lists the rest.
 
 To release, raise `version` in `flake.nix`, commit, then tag it `v<version>` and push the tag.

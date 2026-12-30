@@ -44,7 +44,7 @@ lets `flake.nix` build the program from this repository alone; it can't import a
 module that isn't on GitHub, such as closeresourceafteruse. The custom analyzers
 the preset's `analyze` task runs aren't published, so `go.work` (not committed) is a
 symlink to `~/projects/go/shared.go.work`, the workspace the Go projects share, which
-supplies them, clikit and tomlconfig from their local checkouts. Create it with
+supplies them, clikit and tomlconfig from their local clones. Create it with
 `ln -s ../shared.go.work go.work`. In the workspace the preset skips `go mod
 tidy`, so after changing what `go.mod` requires run `GOWORK=off go mod tidy`, and set
 `vendorHash` in `flake.nix` as its comment says; `test:package` fails until both are right.
