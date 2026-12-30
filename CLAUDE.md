@@ -59,7 +59,7 @@ orchestrators and their ports, and `internal/policyfile`, `internal/projectfiles
 Parallel agent sessions each work in a pool worktree (see
 `~/projects/go/pool-worktrees/README.md`), so a path to anything outside the
 repository must not be relative: `devbox.json` includes the preset through `$HOME`,
-and each pool worktree gets its own `go.work`, written from the main checkout's with
-the pool worktree's path in place of the main checkout's.
+and each pool worktree gets its own `go.work`, written from the main worktree's with
+the pool worktree's path in place of the main worktree's.
 
 @~/projects/go/pool-worktrees/AGENT.md
