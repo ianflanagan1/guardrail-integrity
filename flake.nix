@@ -14,7 +14,7 @@
         # environment, and git is the project's.
         guardrail-integrity = (pkgs.buildGoModule.override { go = pkgs.go_1_27; }) {
           pname = "guardrail-integrity";
-          version = "0.3.0";
+          version = "0.4.0";
           src = ./.;
           subPackages = [ "cmd/guardrail-integrity" ];
           # The hash of the modules go.mod requires. After changing them, empty it, and the build

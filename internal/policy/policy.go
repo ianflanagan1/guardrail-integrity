@@ -14,7 +14,7 @@ import (
 )
 
 // version is the only version of the format this package reads.
-const version = 2
+const version = 3
 
 var (
 	placeholder = regexp.MustCompile(`\{([a-z][a-z0-9.-]*)\}`)
@@ -228,7 +228,7 @@ func ParsePins(data tomlconfig.Data) ([]Pin, error) {
 
 func parsePin(table tomlconfig.Data) (Pin, error) {
 	name, nameErr := tomlconfig.ParseKey(table, "name", tomlconfig.Data.String, checkPinName)
-	file, fileErr := table.String("file")
+	file, fileErr := table.String("file-from-policy-directory")
 	pattern, patternErr := tomlconfig.ParseKey(table, "pattern", tomlconfig.Data.String, parseGroupPattern)
 	if nameErr != nil || fileErr != nil || patternErr != nil {
 		return Pin{}, errors.Join(nameErr, fileErr, patternErr)
@@ -250,8 +250,8 @@ func ParseSources(data tomlconfig.Data) (Sources, error) {
 		return Sources{}, err
 	}
 	path, pathErr := tomlconfig.ParseKey(table, "path-pattern", tomlconfig.Data.String, parsePattern)
-	except, exceptErr := tomlconfig.ParseKey(table, "except-pattern", tomlconfig.Data.String, parsePattern)
-	script, scriptErr := tomlconfig.ParseKey(table, "script-pattern", tomlconfig.Data.String, parsePattern)
+	except, exceptErr := tomlconfig.ParseKey(table, "excluded-path-pattern", tomlconfig.Data.String, parsePattern)
+	script, scriptErr := tomlconfig.ParseKey(table, "script-first-line-pattern", tomlconfig.Data.String, parsePattern)
 	if pathErr != nil || exceptErr != nil || scriptErr != nil {
 		return Sources{}, errors.Join(pathErr, exceptErr, scriptErr)
 	}
@@ -504,8 +504,8 @@ func parsePathAbsent(path string, message Template) (PathAbsent, error) {
 
 func parseFilesSame(table tomlconfig.Data, known []string) ([]Rule, error) {
 	paths, pathsErr := table.Strings("paths")
-	directory, directoryErr := table.String("directory")
-	missing, missingErr := templateAt(table, "missing", known, "path")
+	directory, directoryErr := table.String("directory-from-policy-directory")
+	missing, missingErr := templateAt(table, "message-if-missing", known, "path")
 	message, messageErr := templateAt(table, "message", known, "path")
 	if pathsErr != nil || directoryErr != nil || missingErr != nil || messageErr != nil {
 		return nil, errors.Join(pathsErr, directoryErr, missingErr, messageErr)
@@ -529,7 +529,7 @@ func parseFileSame(path string, directory string, missing Template, message Temp
 }
 
 func parseGitHooks(table tomlconfig.Data, known []string) (GitHooks, error) {
-	directory, directoryErr := table.String("directory")
+	directory, directoryErr := table.String("directory-from-repository-root")
 	message, messageErr := templateAt(table, "message", known, "actual")
 	if directoryErr != nil || messageErr != nil {
 		return GitHooks{}, errors.Join(directoryErr, messageErr)

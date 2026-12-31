@@ -30,17 +30,17 @@ Each exits 0 when all is well, printing nothing more, and 1 when there is a prob
 [examples/php-preset-ianf-strict-2.toml](examples/php-preset-ianf-strict-2.toml) is a whole one. Every field is required, and an unknown one is refused.
 
 ```toml
-version = 2
+version = 3
 
 [[pins]]                       # a release the preset pins, read from the file that pins it
 name = "php"
-file = "../plugin.json"        # from the policy's own directory
+file-from-policy-directory = "../plugin.json"
 pattern = 'php@([0-9.]*)"'     # its one group is the release; the first line that matches counts
 
 [sources]                      # the project's source files, of those git tracks or doesn't ignore
 path-pattern = '\.php$'
-except-pattern = ''            # but for these, such as '^examples/'
-script-pattern = '^#!.*php'    # and each file with no dot in its name whose first line matches
+excluded-path-pattern = ''     # but for these, such as '^examples/'
+script-first-line-pattern = '^#!.*php'  # and each file with no dot in its name whose first line matches
 
 [[steps]]                      # checks whose problems are shown together
 heading = "PHP isn't the release the preset pins:"   # "" when each message says it all
@@ -52,7 +52,7 @@ value = "{php}"
 message = "php is {actual}, not {php}: run through devbox"
 ```
 
-In `[sources]`, an empty pattern matches nothing: `script-pattern = ''` is for a language with no scripts.
+In `[sources]`, an empty pattern matches nothing: `script-first-line-pattern = ''` is for a language with no scripts.
 
 | `kind` | Passes when | Fields | Its own placeholders |
 |---|---|---|---|
@@ -65,8 +65,8 @@ In `[sources]`, an empty pattern matches nothing: `script-pattern = ''` is for a
 | `line-present` | A line of the file matches | `file`, `pattern`, `message` | |
 | `line-absent` | No line of the file matches, or there is no file; each that does gets a message | `file`, `pattern`, `message` | `{line}`: the line, after its number and a colon |
 | `paths-absent` | Nothing is at any of the paths; each that is there gets a message | `paths`, `message` | `{path}` |
-| `files-same` | Each path is a file that holds, byte for byte, what the preset's file of the same path in `directory`, from the policy's own directory, does. Each that isn't there gets `missing`, and each that differs gets `message` | `paths`, `directory`, `missing`, `message` | `{path}` |
-| `git-hooks` | git runs the hooks in the directory, named from the top of the repository, which may be above the project, or the environment variable `CI` is `true`, since CI commits nothing | `directory`, `message` | `{actual}`: the directory git runs them from |
+| `files-same` | Each path is a file that holds, byte for byte, what the preset's file of the same path in `directory-from-policy-directory` does. Each that isn't there gets `message-if-missing`, and each that differs gets `message` | `paths`, `directory-from-policy-directory`, `message-if-missing`, `message` | `{path}` |
+| `git-hooks` | git runs the hooks in the directory (the repository may start above the project), or the environment variable `CI` is `true`, since CI commits nothing | `directory-from-repository-root`, `message` | `{actual}`: the directory git runs them from |
 | `sources-lack` | No line of a source file matches; each that does is shown as `path:line:text` | `pattern` | |
 
 A `value` and a `message` can also use each pin, as `{php}`, and its release without the last part, as `{php.minor}`. A JSON file that is missing or broken has no fields. Patterns are [Go regular expressions](https://pkg.go.dev/regexp/syntax), tried on each line; start one with `(?i)` to ignore case.
@@ -78,7 +78,7 @@ The policy is plain data. A check that needs to understand a language's code, su
 The repository is a Nix flake. A preset adds a release to the packages in its `plugin.json`, and so to every project's devbox:
 
 ```json
-"github:ianflanagan1/guardrail-integrity/v0.3.0#guardrail-integrity"
+"github:ianflanagan1/guardrail-integrity/v0.4.0#guardrail-integrity"
 ```
 
 It runs the project's own `git` and `sh`, and the commands a policy names get the project's environment unchanged.

@@ -9,7 +9,7 @@ import (
 	"github.com/ianflanagan1/tomlconfig"
 )
 
-const pins = "[[pins]]\nname = \"php\"\nfile = \"plugin.json\"\npattern = 'php@([0-9.]*)\"'\n"
+const pins = "[[pins]]\nname = \"php\"\nfile-from-policy-directory = \"plugin.json\"\npattern = 'php@([0-9.]*)\"'\n"
 
 func values() map[string]string {
 	return map[string]string{"php": "8.5.12", "php.minor": "8.5"}
@@ -196,7 +196,7 @@ func TestAFileLacksTopLevelKeys(t *testing.T) {
 }
 
 func TestAFileIsThePresetsCopy(t *testing.T) {
-	rule := parseRule[policy.FileSame](t, "kind = \"files-same\"\npaths = [\"a.json\"]\ndirectory = \"../stubs\"\nmissing = \"no {path}\"\nmessage = \"{path} differs\"")
+	rule := parseRule[policy.FileSame](t, "kind = \"files-same\"\npaths = [\"a.json\"]\ndirectory-from-policy-directory = \"../stubs\"\nmessage-if-missing = \"no {path}\"\nmessage = \"{path} differs\"")
 	if rule.Copy != "../stubs/a.json" {
 		t.Errorf("got the copy %s", rule.Copy)
 	}
@@ -206,7 +206,7 @@ func TestAFileIsThePresetsCopy(t *testing.T) {
 }
 
 func TestGitRunsTheProjectsHooksOutsideCI(t *testing.T) {
-	rule := parseRule[policy.GitHooks](t, "kind = \"git-hooks\"\ndirectory = \".githooks\"\nmessage = \"runs {actual}\"")
+	rule := parseRule[policy.GitHooks](t, "kind = \"git-hooks\"\ndirectory-from-repository-root = \".githooks\"\nmessage = \"runs {actual}\"")
 	expect(t, weakness.GitHooks(rule, values(), "", ".githooks"))
 	expect(t, weakness.GitHooks(rule, values(), "", ".git/hooks"), "runs .git/hooks")
 	expect(t, weakness.GitHooks(rule, values(), "false", ".git/hooks"), "runs .git/hooks")

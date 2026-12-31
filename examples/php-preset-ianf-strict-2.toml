@@ -1,16 +1,16 @@
 # php-preset-ianf-strict-2's policy: what must hold in a project for the preset's checks to apply
 # to it. It goes in the preset's config/ directory, beside the tools' settings.
-version = 2
+version = 3
 
 [[pins]]
 name = "php"
-file = "../plugin.json"
+file-from-policy-directory = "../plugin.json"
 pattern = 'php@([0-9.]*)"'
 
 [sources]
 path-pattern = '\.php$'
-except-pattern = ''
-script-pattern = '^#!.*php'
+excluded-path-pattern = ''
+script-first-line-pattern = '^#!.*php'
 
 # The project runs on the one PHP release plugin.json pins, from devbox, and composer.json asks for
 # its minor release.
@@ -96,5 +96,5 @@ heading = ""
 
 [[steps.checks]]
 kind = "git-hooks"
-directory = ".githooks"
+directory-from-repository-root = ".githooks"
 message = "git doesn't run .githooks/pre-commit here, so commits skip task pre-commit: run task setup"

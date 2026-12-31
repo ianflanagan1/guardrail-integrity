@@ -9,7 +9,7 @@ import (
 	"github.com/ianflanagan1/tomlconfig"
 )
 
-const pins = "[[pins]]\nname = \"php\"\nfile = \"plugin.json\"\npattern = 'php@(.*)\"'\n"
+const pins = "[[pins]]\nname = \"php\"\nfile-from-policy-directory = \"plugin.json\"\npattern = 'php@(.*)\"'\n"
 
 func parseSteps(t *testing.T, check string) ([][]policy.Check, error) {
 	t.Helper()
@@ -78,9 +78,9 @@ func TestACheckOutOfTheFormatIsRefused(t *testing.T) {
 		{"a pattern of keys", "kind = \"keys-absent\"\nfile = \"a\"\nkeys = \"(\"\nmessage = \"\"", "keys: "},
 		{"a line's pattern with no group", "kind = \"line-equals\"\nfile = \"a\"\npattern = \"a\"\nvalue = \"\"\nmessage = \"\"", "must have one group"},
 		{"a line's value's {actual}", "kind = \"line-equals\"\nfile = \"a\"\npattern = \"(a)\"\nvalue = \"{actual}\"\nmessage = \"\"", "value: nothing fills {actual}"},
-		{"an empty path of a copy", "kind = \"files-same\"\npaths = [\"\"]\ndirectory = \".\"\nmissing = \"\"\nmessage = \"\"", "a path must not be empty"},
-		{"a copy's {found}", "kind = \"files-same\"\npaths = []\ndirectory = \".\"\nmissing = \"{found}\"\nmessage = \"\"", "missing: nothing fills {found}"},
-		{"a hook directory's {path}", "kind = \"git-hooks\"\ndirectory = \"a\"\nmessage = \"{path}\"", "message: nothing fills {path}"},
+		{"an empty path of a copy", "kind = \"files-same\"\npaths = [\"\"]\ndirectory-from-policy-directory = \".\"\nmessage-if-missing = \"\"\nmessage = \"\"", "a path must not be empty"},
+		{"a copy's {found}", "kind = \"files-same\"\npaths = []\ndirectory-from-policy-directory = \".\"\nmessage-if-missing = \"{found}\"\nmessage = \"\"", "message-if-missing: nothing fills {found}"},
+		{"a hook directory's {path}", "kind = \"git-hooks\"\ndirectory-from-repository-root = \"a\"\nmessage = \"{path}\"", "message: nothing fills {path}"},
 		{"paths' {found}", "kind = \"paths-absent\"\npaths = []\nmessage = \"{found}\"", "message: nothing fills {found}"},
 	}
 	for _, testCase := range cases {
@@ -144,7 +144,7 @@ func TestAPinHasANameForAPlaceholderAndAPatternWithOneGroup(t *testing.T) {
 }
 
 func TestOnlyTheKnownVersionIsRead(t *testing.T) {
-	for text, want := range map[string]string{"version = 2": "<nil>", "version = 1": "version: must be 2, not 1", "": "version: missing key"} {
+	for text, want := range map[string]string{"version = 3": "<nil>", "version = 2": "version: must be 3, not 2", "": "version: missing key"} {
 		data, err := tomlconfig.DataFromTOML(text)
 		if err != nil {
 			t.Fatal(err)

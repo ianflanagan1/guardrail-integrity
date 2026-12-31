@@ -11,8 +11,8 @@ import (
 func parseSources(t *testing.T) policy.Sources {
 	t.Helper()
 	return parse(t, `path-pattern = '\.php$'
-except-pattern = '^examples/'
-script-pattern = '^#!.*php'`)
+excluded-path-pattern = '^examples/'
+script-first-line-pattern = '^#!.*php'`)
 }
 
 func parse(t *testing.T, sourcesTable string) policy.Sources {
@@ -53,12 +53,12 @@ func TestAScriptIsToldByItsFirstLineAlone(t *testing.T) {
 }
 
 func TestAnEmptyPatternMatchesNothing(t *testing.T) {
-	sources := parse(t, "path-pattern = 'a'\nexcept-pattern = ''\nscript-pattern = ''")
+	sources := parse(t, "path-pattern = 'a'\nexcluded-path-pattern = ''\nscript-first-line-pattern = ''")
 	if !sourcefile.IsNamedAsSource("a", sources) {
-		t.Error("an empty except-pattern left a file out")
+		t.Error("an empty excluded-path-pattern left a file out")
 	}
 	if sourcefile.IsScript("#!/bin/sh", sources) {
-		t.Error("an empty script-pattern made a file a script")
+		t.Error("an empty script-first-line-pattern made a file a script")
 	}
 }
 

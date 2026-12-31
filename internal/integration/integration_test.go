@@ -281,19 +281,19 @@ func TestEachWayToTurnACheckOffIsReportedWithItsPlace(t *testing.T) {
 }
 
 // copies is a policy that a file is the preset's copy.
-const copies = `version = 2
+const copies = `version = 3
 pins = []
 [sources]
 path-pattern = ''
-except-pattern = ''
-script-pattern = ''
+excluded-path-pattern = ''
+script-first-line-pattern = ''
 [[steps]]
 heading = ""
 [[steps.checks]]
 kind = "files-same"
 paths = ["a.json", "b.json"]
-directory = "../stubs"
-missing = "{path} is missing"
+directory-from-policy-directory = "../stubs"
+message-if-missing = "{path} is missing"
 message = "{path} differs"
 `
 
@@ -351,7 +351,7 @@ func TestTheProgramFailsWhenItCantDoItsWork(t *testing.T) {
 			return p.policy
 		}, "listing the project's files with git: "},
 		{"no policy", func(*testing.T, *project) string { return "none.toml" }, "reading the policy: open none.toml"},
-		{"a broken policy", func(t *testing.T, p *project) string { write(t, p.policy, "version = 2"); return p.policy }, "pins: missing key"},
+		{"a broken policy", func(t *testing.T, p *project) string { write(t, p.policy, "version = 3"); return p.policy }, "pins: missing key"},
 	}
 	for _, testCase := range cases {
 		for _, subcommand := range []string{"check", "files"} {
@@ -372,7 +372,7 @@ func TestAPolicyIsRefusedForAnUnknownKeyAndAPinItsFileLacks(t *testing.T) {
 	if got := created.run(t, "check", created.policy); got.status != 1 || !strings.Contains(got.stderr, "../plugin.json pins no release for php") {
 		t.Errorf("got %+v", got)
 	}
-	write(t, created.policy, "extra = 1\nversion = 2\npins = []\nsteps = []\n[sources]\npath-pattern = 'a'\nexcept-pattern = ''\nscript-pattern = 'a'")
+	write(t, created.policy, "extra = 1\nversion = 3\npins = []\nsteps = []\n[sources]\npath-pattern = 'a'\nexcluded-path-pattern = ''\nscript-first-line-pattern = 'a'")
 	if got := created.run(t, "check", created.policy); got.status != 1 || !strings.Contains(got.stderr, "extra: unknown key") {
 		t.Errorf("got %+v", got)
 	}
