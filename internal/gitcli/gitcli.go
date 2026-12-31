@@ -27,10 +27,15 @@ func (g *Git) Paths() ([]string, error) {
 	return strings.FieldsFunc(output, func(character rune) bool { return character == 0 }), nil
 }
 
-// Directory gives the directory git runs hooks from, from the working directory
-// when it is inside the project.
+// Directory gives the directory git runs hooks from, from the top of the
+// repository's working tree when it is inside it. Git reads a relative
+// core.hooksPath from there, and the project may be a directory below it.
 func (g *Git) Directory() (string, error) {
-	output, err := run("rev-parse", "--git-path", "hooks")
+	top, err := run("rev-parse", "--show-toplevel")
+	if err != nil {
+		return "", fmt.Errorf("asking git where the repository is: %w", err)
+	}
+	output, err := run("-C", strings.TrimSuffix(top, "\n"), "rev-parse", "--git-path", "hooks")
 	if err != nil {
 		return "", fmt.Errorf("asking git where its hooks are: %w", err)
 	}

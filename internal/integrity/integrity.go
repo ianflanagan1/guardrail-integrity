@@ -43,8 +43,8 @@ type Listing interface {
 
 // Hooks says which hooks git runs in the project.
 type Hooks interface {
-	// Directory gives the directory git runs them from, from the project's own
-	// when it is inside it.
+	// Directory gives the directory git runs them from, from the top of the
+	// repository, which may be above the project, when it is inside it.
 	Directory() (string, error)
 }
 

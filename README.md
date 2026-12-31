@@ -66,7 +66,7 @@ In `[sources]`, an empty pattern matches nothing: `script-pattern = ''` is for a
 | `line-absent` | No line of the file matches, or there is no file; each that does gets a message | `file`, `pattern`, `message` | `{line}`: the line, after its number and a colon |
 | `paths-absent` | Nothing is at any of the paths; each that is there gets a message | `paths`, `message` | `{path}` |
 | `files-same` | Each path is a file that holds, byte for byte, what the preset's file of the same path in `directory`, from the policy's own directory, does. Each that isn't there gets `missing`, and each that differs gets `message` | `paths`, `directory`, `missing`, `message` | `{path}` |
-| `git-hooks` | git runs the hooks in the directory, or the environment variable `CI` is `true`, since CI commits nothing | `directory`, `message` | `{actual}`: the directory git runs them from |
+| `git-hooks` | git runs the hooks in the directory, named from the top of the repository, which may be above the project, or the environment variable `CI` is `true`, since CI commits nothing | `directory`, `message` | `{actual}`: the directory git runs them from |
 | `sources-lack` | No line of a source file matches; each that does is shown as `path:line:text` | `pattern` | |
 
 A `value` and a `message` can also use each pin, as `{php}`, and its release without the last part, as `{php.minor}`. A JSON file that is missing or broken has no fields. Patterns are [Go regular expressions](https://pkg.go.dev/regexp/syntax), tried on each line; start one with `(?i)` to ignore case.
@@ -78,7 +78,7 @@ The policy is plain data. A check that needs to understand a language's code, su
 The repository is a Nix flake. A preset adds a release to the packages in its `plugin.json`, and so to every project's devbox:
 
 ```json
-"github:ianflanagan1/guardrail-integrity/v0.2.0#guardrail-integrity"
+"github:ianflanagan1/guardrail-integrity/v0.3.0#guardrail-integrity"
 ```
 
 It runs the project's own `git` and `sh`, and the commands a policy names get the project's environment unchanged.

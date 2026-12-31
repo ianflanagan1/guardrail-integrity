@@ -128,6 +128,16 @@ func (p *project) git(t *testing.T, arguments ...string) {
 	}
 }
 
+// moveRepositoryUp makes the directory that holds the project the repository, in
+// place of the project's own.
+func (p *project) moveRepositoryUp(t *testing.T) {
+	t.Helper()
+	if err := os.RemoveAll(filepath.Join(p.root, ".git")); err != nil {
+		t.Fatal(err)
+	}
+	p.git(t, "init", "--quiet", "..")
+}
+
 // environment is this process's without the variables a git hook sets, which
 // would point git at the repository being committed, and without CI, which turns
 // the check of git's hooks off.
@@ -228,6 +238,15 @@ func TestCheck(t *testing.T) {
 		}},
 		{"a clone where git doesn't run the committed hooks is reported", func(t *testing.T, p *project) ran {
 			p.git(t, "config", "--unset", "core.hooksPath")
+			return fails(prefix + "git doesn't run .githooks/pre-commit here, so commits skip task pre-commit: run task setup\n")
+		}},
+		{"a project in a directory of a repository that runs the committed hooks passes", func(t *testing.T, p *project) ran {
+			p.moveRepositoryUp(t)
+			p.git(t, "config", "core.hooksPath", ".githooks")
+			return passes()
+		}},
+		{"a project in a directory of a repository that doesn't run the committed hooks is reported", func(t *testing.T, p *project) ran {
+			p.moveRepositoryUp(t)
 			return fails(prefix + "git doesn't run .githooks/pre-commit here, so commits skip task pre-commit: run task setup\n")
 		}},
 		{"only the first step that fails is shown", func(t *testing.T, p *project) ran {
